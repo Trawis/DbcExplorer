@@ -1,6 +1,6 @@
 ﻿namespace App.Forms
 {
-	partial class MainForm
+	partial class FrmDbcExplorer
 	{
 		/// <summary>
 		/// Required designer variable.
@@ -28,12 +28,55 @@
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.components = new System.ComponentModel.Container();
-			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-			this.ClientSize = new System.Drawing.Size(800, 450);
-			this.Text = "MainForm";
+			treeViewDbc = new TreeView();
+			btnOpenDbcFile = new Button();
+			listViewDbcSignals = new ListView();
+			SuspendLayout();
+			// 
+			// treeViewDbc
+			// 
+			treeViewDbc.Location = new Point(12, 100);
+			treeViewDbc.Name = "treeViewDbc";
+			treeViewDbc.Size = new Size(1519, 397);
+			treeViewDbc.TabIndex = 0;
+			treeViewDbc.AfterSelect += TreeView_AfterSelect;
+			// 
+			// btnOpenDbcFile
+			// 
+			btnOpenDbcFile.Location = new Point(12, 71);
+			btnOpenDbcFile.Name = "btnOpenDbcFile";
+			btnOpenDbcFile.Size = new Size(75, 23);
+			btnOpenDbcFile.TabIndex = 1;
+			btnOpenDbcFile.Text = "Open";
+			btnOpenDbcFile.UseVisualStyleBackColor = true;
+			btnOpenDbcFile.Click += BtnOpenDbcFile_Click;
+			// 
+			// listViewDbcSignals
+			// 
+			listViewDbcSignals.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+			listViewDbcSignals.Location = new Point(12, 503);
+			listViewDbcSignals.Name = "listViewDbcSignals";
+			listViewDbcSignals.Size = new Size(331, 392);
+			listViewDbcSignals.TabIndex = 2;
+			listViewDbcSignals.UseCompatibleStateImageBehavior = false;
+			// 
+			// FrmDbcExplorer
+			// 
+			AutoScaleDimensions = new SizeF(7F, 15F);
+			AutoScaleMode = AutoScaleMode.Font;
+			ClientSize = new Size(1543, 907);
+			Controls.Add(listViewDbcSignals);
+			Controls.Add(btnOpenDbcFile);
+			Controls.Add(treeViewDbc);
+			Name = "FrmDbcExplorer";
+			Text = "DBC Explorer";
+			ResumeLayout(false);
 		}
 
 		#endregion
+
+		private TreeView treeViewDbc;
+		private Button btnOpenDbcFile;
+		private ListView listViewDbcSignals;
 	}
 }

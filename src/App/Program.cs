@@ -1,3 +1,5 @@
+using App.Forms;
+
 namespace App
 {
 	internal static class Program
@@ -6,7 +8,7 @@ namespace App
 		static void Main()
 		{
 			ApplicationConfiguration.Initialize();
-			Application.Run();
+			Application.Run(new FrmDbcExplorer());
 		}
 	}
 }
