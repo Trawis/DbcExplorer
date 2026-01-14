@@ -21,13 +21,13 @@ namespace Core.Parsing
 
 			foreach (var line in File.ReadLines(path))
 			{
-				if (line.StartsWith("BO_ "))
+				if (line.TrimStart().StartsWith("BO_ "))
 				{
 					Debug.WriteLine("Line starts with BO_");
 
 					var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-					var id = uint.Parse(parts[1]);
+					var id = uint.Parse(parts[1]); //TODO: Use TryParse and handle errors
 					var name = parts[2].TrimEnd(':');
 
 					currentMessage = new DbcMessage
@@ -50,9 +50,9 @@ namespace Core.Parsing
 						Name = signalName
 					};
 				}
-				else if (line.StartsWith("BA_") && line.Contains(" SG_ ")) // TODO: Better handle SG
+				else if (line.TrimStart().StartsWith("BA_")) // TODO: Better handle SG
 				{
-					Debug.WriteLine("Line starts with BO_; Contains  SG_ ");
+					Debug.WriteLine("Line starts with BA_;");
 
 					// BA_ "AttrName" SG_ 100 Speed 12;
 					var firstQuote = line.IndexOf('"');
@@ -63,11 +63,12 @@ namespace Core.Parsing
 
 					var attrName = line.Substring(firstQuote + 1, secondQuote - firstQuote - 1);
 
-					var sgIndex = line.IndexOf(" SG_ ", StringComparison.Ordinal);
+					var sgIndex = line.IndexOf("SG_", StringComparison.Ordinal);
 					if (sgIndex < 0)
 						continue;
 
-					var rest = line.Substring(sgIndex + 5).TrimEnd(';').Trim();
+					var rest = line.Substring(sgIndex + 3).Trim();
+					rest = rest.TrimEnd(';').Trim();
 					var parts = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
 					if (parts.Length < 3)
