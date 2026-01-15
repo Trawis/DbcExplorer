@@ -1,12 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+﻿using App.ViewModels;
 using Core.Models;
 using Core.Parsing;
 
@@ -18,7 +10,7 @@ namespace App.Forms
 		{
 			InitializeComponent();
 
-			listViewDbcSignals.View = View.List;
+			lstViewSignals.View = View.List;
 		}
 
 		private void BtnOpenDbcFile_Click(object sender, EventArgs e)
@@ -36,21 +28,68 @@ namespace App.Forms
 			var root = treeViewDbc.Nodes.Add("DBC Files");
 
 			foreach (var file in dialog.FileNames)
+			{
 				LoadFile(file, root);
+			}
 
 			root.Expand();
 		}
 
-		private void TreeView_AfterSelect(object sender, TreeViewEventArgs e)
+		private void TreeViewDbc_AfterSelect(object sender, TreeViewEventArgs e)
 		{
-			listViewDbcSignals.Items.Clear();
+			lstViewSignals.Items.Clear();
 
 			if (e.Node.Tag is DbcSignal signal)
 			{
 				foreach (var kv in signal.Attributes)
-					listViewDbcSignals.Items.Add($"{kv.Key} = {kv.Value}");
+				{
+					lstViewSignals.Items.Add($"{kv.Key} = {kv.Value}");
+				}
 			}
 		}
+
+		private void ListBoxSearchResults_MouseDoubleClick(object sender, MouseEventArgs e)
+		{
+			if (lstBoxSearchResults.SelectedItem is not SearchResult r)
+				return;
+
+			treeViewDbc.SelectedNode = r.Node;
+			r.Node.EnsureVisible();
+			r.Node.Expand();
+			treeViewDbc.Focus();
+		}
+
+		private void TxtSearch_KeyDown(object sender, KeyEventArgs e)
+		{
+			if (e.KeyCode == Keys.Enter)
+			{
+				e.SuppressKeyPress = true;
+				BtnSearch_Click(sender, EventArgs.Empty);
+			}
+		}
+
+		private void BtnSearch_Click(object sender, EventArgs e)
+		{
+			var q = txtSearch.Text?.Trim();
+			lstBoxSearchResults.Items.Clear();
+
+			if (string.IsNullOrWhiteSpace(q))
+				return;
+
+			var results = new List<SearchResult>();
+
+			foreach (TreeNode root in treeViewDbc.Nodes)
+			{
+				CollectMatches(root, q, results);
+			}
+
+			foreach (var r in results.Take(500))
+			{
+				lstBoxSearchResults.Items.Add(r);
+			}
+		}
+
+		#region Helpers
 
 		private void LoadFile(string path, TreeNode root)
 		{
@@ -63,7 +102,7 @@ namespace App.Forms
 			foreach (var msg in doc.Messages.Values)
 			{
 				var msgNode = messagesNode.Nodes.Add($"{msg.Id} {msg.Name}");
-				msgNode.Tag = msg; // optional
+				msgNode.Tag = msg;
 
 				foreach (var sig in msg.Signals.Values)
 				{
@@ -74,5 +113,55 @@ namespace App.Forms
 
 			fileNode.Expand();
 		}
+
+		private void CollectMatches(TreeNode node, string q, List<SearchResult> results)
+		{
+			if (node.Text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				results.Add(new SearchResult
+				{
+					Display = BuildNodePath(node),
+					Node = node
+				});
+			}
+
+			if (node.Tag is DbcSignal sig)
+			{
+				foreach (var kv in sig.Attributes)
+				{
+					if (kv.Key.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+						kv.Value.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+					{
+						results.Add(new SearchResult
+						{
+							Display = $"{BuildNodePath(node)} → {kv.Key} = {kv.Value}",
+							Node = node
+						});
+						break;
+					}
+				}
+			}
+
+			foreach (TreeNode child in node.Nodes)
+			{
+				CollectMatches(child, q, results);
+			}
+		}
+
+		private string BuildNodePath(TreeNode node)
+		{
+			var parts = new Stack<string>();
+			var cur = node;
+
+			while (cur != null)
+			{
+				parts.Push(cur.Text);
+				cur = cur.Parent;
+			}
+
+			return string.Join(" → ", parts);
+		}
+
+		#endregion
 	}
 }
