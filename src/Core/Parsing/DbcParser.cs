@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Diagnostics;
 using Core.Models;
 
 namespace Core.Parsing
@@ -17,7 +12,7 @@ namespace Core.Parsing
 				FileName = Path.GetFileName(path)
 			};
 
-			DbcMessage? currentMessage = null;
+			DbcMessage currentMessage = null;
 
 			foreach (var line in File.ReadLines(path))
 			{
