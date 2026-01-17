@@ -1,4 +1,6 @@
 using App.Forms;
+using Core.Parsing;
+using Core.Searching;
 
 namespace App
 {
@@ -8,7 +10,10 @@ namespace App
 		static void Main()
 		{
 			ApplicationConfiguration.Initialize();
-			Application.Run(new FrmDbcExplorer());
+			Application.Run(new FrmDbcExplorer(
+				new DbcParser(),
+				new DbcSearchService()
+			));
 		}
 	}
 }

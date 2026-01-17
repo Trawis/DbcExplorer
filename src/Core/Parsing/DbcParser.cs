@@ -1,9 +1,8 @@
 ﻿using System.Diagnostics;
-using Core.Models;
 
 namespace Core.Parsing
 {
-	public class DbcParser
+	public class DbcParser : IDbcParser
 	{
 		public DbcDocument Parse(string path)
 		{
@@ -14,12 +13,12 @@ namespace Core.Parsing
 
 			DbcMessage currentMessage = null;
 
-			foreach (var line in File.ReadLines(path))
+			foreach (var rawLine in File.ReadLines(path))
 			{
-				if (line.TrimStart().StartsWith("BO_ "))
-				{
-					Debug.WriteLine("Line starts with BO_");
+				var line = rawLine.TrimStart();
 
+				if (line.StartsWith("BO_ "))
+				{
 					var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
 					var id = uint.Parse(parts[1]); //TODO: Use TryParse and handle errors
@@ -33,10 +32,8 @@ namespace Core.Parsing
 
 					doc.Messages[id] = currentMessage;
 				}
-				else if (line.TrimStart().StartsWith("SG_") && currentMessage != null)
+				else if (line.StartsWith("SG_") && currentMessage != null)
 				{
-					Debug.WriteLine("Line starts with SG_; CurrentMessage is not NULL");
-
 					var parts = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
 					var signalName = parts[1];
 
@@ -45,11 +42,8 @@ namespace Core.Parsing
 						Name = signalName
 					};
 				}
-				else if (line.TrimStart().StartsWith("BA_")) // TODO: Better handle SG
+				else if (line.StartsWith("BA_"))
 				{
-					Debug.WriteLine("Line starts with BA_;");
-
-					// BA_ "AttrName" SG_ 100 Speed 12;
 					var firstQuote = line.IndexOf('"');
 					var secondQuote = line.IndexOf('"', firstQuote + 1);
 

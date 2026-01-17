@@ -1,16 +1,30 @@
 ﻿using App.ViewModels;
-using Core.Models;
 using Core.Parsing;
+using Core.Searching;
 
 namespace App.Forms
 {
 	public partial class FrmDbcExplorer : Form
 	{
-		public FrmDbcExplorer()
+		private readonly IDbcParser _parser;
+		private readonly IDbcSearchService _searchService;
+
+		private readonly List<DbcDocument> _docs = [];
+		private readonly Dictionary<(string file, uint msgId, string sig), TreeNode> _signalNodeMap = [];
+		private readonly Dictionary<(string file, uint msgId), TreeNode> _messageNodeMap = [];
+		private readonly Dictionary<string, TreeNode> _fileNodeMap = [];
+
+		public FrmDbcExplorer(
+			IDbcParser parser,
+			IDbcSearchService searchService)
 		{
 			InitializeComponent();
 
+			_parser = parser;
+			_searchService = searchService;
+
 			lstViewSignals.View = View.List;
+			lstBoxSearchResults.DisplayMember = nameof(DbcSearchResult.Display);
 		}
 
 		private void BtnOpenDbcFile_Click(object sender, EventArgs e)
@@ -23,6 +37,11 @@ namespace App.Forms
 
 			if (dialog.ShowDialog() != DialogResult.OK)
 				return;
+
+			_docs.Clear();
+			_signalNodeMap.Clear();
+			_messageNodeMap.Clear();
+			_fileNodeMap.Clear();
 
 			treeViewDbc.Nodes.Clear();
 			var root = treeViewDbc.Nodes.Add("DBC Files");
@@ -50,12 +69,31 @@ namespace App.Forms
 
 		private void ListBoxSearchResults_MouseDoubleClick(object sender, MouseEventArgs e)
 		{
-			if (lstBoxSearchResults.SelectedItem is not SearchResult r)
+			if (lstBoxSearchResults.SelectedItem is not DbcSearchResult r)
 				return;
 
-			treeViewDbc.SelectedNode = r.Node;
-			r.Node.EnsureVisible();
-			r.Node.Expand();
+			TreeNode node = r.Kind switch
+			{
+				DbcResultKindEnum.Signal or DbcResultKindEnum.SignalAttribute
+					=> (r.MessageId.HasValue && r.SignalName != null
+						&& _signalNodeMap.TryGetValue((r.FileName, r.MessageId.Value, r.SignalName), out var sn) ? sn : null),
+
+				DbcResultKindEnum.Message
+					=> (r.MessageId.HasValue
+						&& _messageNodeMap.TryGetValue((r.FileName, r.MessageId.Value), out var mn) ? mn : null),
+
+				DbcResultKindEnum.File
+					=> (_fileNodeMap.TryGetValue(r.FileName, out var fn) ? fn : null),
+
+				_ => null
+			};
+
+			if (node == null)
+				return;
+
+			treeViewDbc.SelectedNode = node;
+			node.EnsureVisible();
+			node.Expand();
 			treeViewDbc.Focus();
 		}
 
@@ -73,17 +111,8 @@ namespace App.Forms
 			var q = txtSearch.Text?.Trim();
 			lstBoxSearchResults.Items.Clear();
 
-			if (string.IsNullOrWhiteSpace(q))
-				return;
-
-			var results = new List<SearchResult>();
-
-			foreach (TreeNode root in treeViewDbc.Nodes)
-			{
-				CollectMatches(root, q, results);
-			}
-
-			foreach (var r in results.Take(500))
+			var results = _searchService.Search(_docs, q);
+			foreach (var r in results)
 			{
 				lstBoxSearchResults.Items.Add(r);
 			}
@@ -93,73 +122,30 @@ namespace App.Forms
 
 		private void LoadFile(string path, TreeNode root)
 		{
-			var parser = new DbcParser();
-			var doc = parser.Parse(path);
+			var doc = _parser.Parse(path);
+
+			_docs.Add(doc);
 
 			var fileNode = root.Nodes.Add(doc.FileName);
+			_fileNodeMap[doc.FileName] = fileNode;
+
 			var messagesNode = fileNode.Nodes.Add("Messages");
 
 			foreach (var msg in doc.Messages.Values)
 			{
 				var msgNode = messagesNode.Nodes.Add($"{msg.Id} {msg.Name}");
 				msgNode.Tag = msg;
+				_messageNodeMap[(doc.FileName, msg.Id)] = msgNode;
 
 				foreach (var sig in msg.Signals.Values)
 				{
 					var sigNode = msgNode.Nodes.Add(sig.Name);
 					sigNode.Tag = sig;
+					_signalNodeMap[(doc.FileName, msg.Id, sig.Name)] = sigNode;
 				}
 			}
 
 			fileNode.Expand();
-		}
-
-		private void CollectMatches(TreeNode node, string q, List<SearchResult> results)
-		{
-			if (node.Text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
-			{
-				results.Add(new SearchResult
-				{
-					Display = BuildNodePath(node),
-					Node = node
-				});
-			}
-
-			if (node.Tag is DbcSignal sig)
-			{
-				foreach (var kv in sig.Attributes)
-				{
-					if (kv.Key.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
-						kv.Value.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
-					{
-						results.Add(new SearchResult
-						{
-							Display = $"{BuildNodePath(node)} → {kv.Key} = {kv.Value}",
-							Node = node
-						});
-						break;
-					}
-				}
-			}
-
-			foreach (TreeNode child in node.Nodes)
-			{
-				CollectMatches(child, q, results);
-			}
-		}
-
-		private string BuildNodePath(TreeNode node)
-		{
-			var parts = new Stack<string>();
-			var cur = node;
-
-			while (cur != null)
-			{
-				parts.Push(cur.Text);
-				cur = cur.Parent;
-			}
-
-			return string.Join(" → ", parts);
 		}
 
 		#endregion

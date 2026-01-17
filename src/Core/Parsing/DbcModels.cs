@@ -1,4 +1,4 @@
-﻿namespace Core.Models
+﻿namespace Core.Parsing
 {
 	public class DbcDocument
 	{
