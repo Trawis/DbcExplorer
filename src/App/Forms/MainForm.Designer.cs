@@ -59,7 +59,6 @@
 			// 
 			// lstViewSignals
 			// 
-			lstViewSignals.Anchor = AnchorStyles.Left;
 			lstViewSignals.Location = new Point(465, 486);
 			lstViewSignals.Name = "lstViewSignals";
 			lstViewSignals.Size = new Size(420, 98);
@@ -135,9 +134,11 @@
 			Controls.Add(lstViewSignals);
 			Controls.Add(btnOpenDbcFile);
 			Controls.Add(treeViewDbc);
+			FormBorderStyle = FormBorderStyle.FixedDialog;
 			MaximizeBox = false;
 			MinimizeBox = false;
 			Name = "FrmDbcExplorer";
+			StartPosition = FormStartPosition.CenterScreen;
 			Text = "DBC Explorer";
 			ResumeLayout(false);
 			PerformLayout();

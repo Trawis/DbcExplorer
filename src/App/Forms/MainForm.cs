@@ -26,6 +26,8 @@ namespace App.Forms
 			lstBoxSearchResults.DisplayMember = nameof(DbcSearchResult.Display);
 		}
 
+		#region Events
+
 		private async void BtnOpenDbcFile_Click(object sender, EventArgs e)
 		{
 			var dialog = new OpenFileDialog
@@ -120,35 +122,9 @@ namespace App.Forms
 			}
 		}
 
+		#endregion
+
 		#region Helpers
-
-		private void LoadFile(string path, TreeNode root)
-		{
-			var doc = _parser.Parse(path);
-
-			_docs.Add(doc);
-
-			var fileNode = root.Nodes.Add(doc.FileName);
-			_fileNodeMap[doc.FileName] = fileNode;
-
-			var messagesNode = fileNode.Nodes.Add("Messages");
-
-			foreach (var msg in doc.Messages.Values)
-			{
-				var msgNode = messagesNode.Nodes.Add($"{msg.Id} {msg.Name}");
-				msgNode.Tag = msg;
-				_messageNodeMap[(doc.FileName, msg.Id)] = msgNode;
-
-				foreach (var sig in msg.Signals.Values)
-				{
-					var sigNode = msgNode.Nodes.Add(sig.Name);
-					sigNode.Tag = sig;
-					_signalNodeMap[(doc.FileName, msg.Id, sig.Name)] = sigNode;
-				}
-			}
-
-			fileNode.Expand();
-		}
 
 		private async Task LoadFilesAsync(string[] files, TreeNode root)
 		{
@@ -169,11 +145,9 @@ namespace App.Forms
 			var fileNode = root.Nodes.Add(doc.FileName);
 			_fileNodeMap[doc.FileName] = fileNode;
 
-			var messagesNode = fileNode.Nodes.Add("Messages");
-
 			foreach (var msg in doc.Messages.Values)
 			{
-				var msgNode = messagesNode.Nodes.Add($"{msg.Id} {msg.Name}");
+				var msgNode = fileNode.Nodes.Add($"{msg.Id} {msg.Name}");
 				_messageNodeMap[(doc.FileName, msg.Id)] = msgNode;
 
 				foreach (var sig in msg.Signals.Values)
