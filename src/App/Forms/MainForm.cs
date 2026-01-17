@@ -1,5 +1,4 @@
-﻿using App.ViewModels;
-using Core.Parsing;
+﻿using Core.Parsing;
 using Core.Searching;
 
 namespace App.Forms
@@ -27,7 +26,7 @@ namespace App.Forms
 			lstBoxSearchResults.DisplayMember = nameof(DbcSearchResult.Display);
 		}
 
-		private void BtnOpenDbcFile_Click(object sender, EventArgs e)
+		private async void BtnOpenDbcFile_Click(object sender, EventArgs e)
 		{
 			var dialog = new OpenFileDialog
 			{
@@ -38,17 +37,20 @@ namespace App.Forms
 			if (dialog.ShowDialog() != DialogResult.OK)
 				return;
 
-			_docs.Clear();
-			_signalNodeMap.Clear();
-			_messageNodeMap.Clear();
-			_fileNodeMap.Clear();
-
 			treeViewDbc.Nodes.Clear();
 			var root = treeViewDbc.Nodes.Add("DBC Files");
 
-			foreach (var file in dialog.FileNames)
+			btnOpenDbcFile.Enabled = false;
+			Cursor = Cursors.WaitCursor;
+
+			try
 			{
-				LoadFile(file, root);
+				await LoadFilesAsync(dialog.FileNames, root);
+			}
+			finally
+			{
+				Cursor = Cursors.Default;
+				btnOpenDbcFile.Enabled = true;
 			}
 
 			root.Expand();
@@ -146,6 +148,41 @@ namespace App.Forms
 			}
 
 			fileNode.Expand();
+		}
+
+		private async Task LoadFilesAsync(string[] files, TreeNode root)
+		{
+			await Task.Run(() =>
+			{
+				Parallel.ForEach(files, file =>
+				{
+					var doc = _parser.Parse(file);
+					Invoke(new Action(() => AddDocumentToTree(doc, root)));
+				});
+			});
+		}
+
+		private void AddDocumentToTree(DbcDocument doc, TreeNode root)
+		{
+			_docs.Add(doc);
+
+			var fileNode = root.Nodes.Add(doc.FileName);
+			_fileNodeMap[doc.FileName] = fileNode;
+
+			var messagesNode = fileNode.Nodes.Add("Messages");
+
+			foreach (var msg in doc.Messages.Values)
+			{
+				var msgNode = messagesNode.Nodes.Add($"{msg.Id} {msg.Name}");
+				_messageNodeMap[(doc.FileName, msg.Id)] = msgNode;
+
+				foreach (var sig in msg.Signals.Values)
+				{
+					var sigNode = msgNode.Nodes.Add(sig.Name);
+					sigNode.Tag = sig;
+					_signalNodeMap[(doc.FileName, msg.Id, sig.Name)] = sigNode;
+				}
+			}
 		}
 
 		#endregion
