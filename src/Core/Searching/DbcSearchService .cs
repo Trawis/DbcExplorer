@@ -10,7 +10,7 @@ namespace Core.Searching
 			if (query.Length == 0)
 				return Array.Empty<DbcSearchResult>();
 
-			var results = new List<DbcSearchResult>(capacity: Math.Min(limit, 100));
+			var results = new List<DbcSearchResult>(limit);
 
 			foreach (var doc in docs)
 			{
