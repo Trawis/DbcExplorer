@@ -1,4 +1,5 @@
-﻿using Core.Parsing;
+﻿using System.Diagnostics;
+using Core.Parsing;
 using Core.Searching;
 
 namespace App.Forms
@@ -8,14 +9,12 @@ namespace App.Forms
 		private readonly IDbcParser _parser;
 		private readonly IDbcSearchService _searchService;
 
-		private readonly List<DbcDocument> _docs = [];
-		private readonly Dictionary<(string file, uint msgId, string sig), TreeNode> _signalNodeMap = [];
-		private readonly Dictionary<(string file, uint msgId), TreeNode> _messageNodeMap = [];
-		private readonly Dictionary<string, TreeNode> _fileNodeMap = [];
+		private readonly List<DbcDocument> _docs = new();
+		private readonly Dictionary<(string file, uint msgId, string sig), TreeNode> _signalNodeMap = new();
+		private readonly Dictionary<(string file, uint msgId), TreeNode> _messageNodeMap = new();
+		private readonly Dictionary<string, TreeNode> _fileNodeMap = new();
 
-		public FrmDbcExplorer(
-			IDbcParser parser,
-			IDbcSearchService searchService)
+		public FrmDbcExplorer(IDbcParser parser, IDbcSearchService searchService)
 		{
 			InitializeComponent();
 
@@ -30,7 +29,7 @@ namespace App.Forms
 
 		private async void BtnOpenDbcFile_Click(object sender, EventArgs e)
 		{
-			var dialog = new OpenFileDialog
+			using var dialog = new OpenFileDialog
 			{
 				Filter = "DBC Files (*.dbc)|*.dbc|All Files (*.*)|*.*",
 				Multiselect = true
@@ -39,36 +38,45 @@ namespace App.Forms
 			if (dialog.ShowDialog() != DialogResult.OK)
 				return;
 
-			treeViewDbc.Nodes.Clear();
+			ResetUiAndState();
+
 			var root = treeViewDbc.Nodes.Add("DBC Files");
 
-			btnOpenDbcFile.Enabled = false;
-			Cursor = Cursors.WaitCursor;
-
+			SetLoadingState(isLoading: true);
 			try
 			{
 				await LoadFilesAsync(dialog.FileNames, root);
+				root.Expand();
 			}
 			finally
 			{
-				Cursor = Cursors.Default;
-				btnOpenDbcFile.Enabled = true;
+				SetLoadingState(isLoading: false);
 			}
-
-			root.Expand();
 		}
 
 		private void TreeViewDbc_AfterSelect(object sender, TreeViewEventArgs e)
 		{
 			lstViewSignals.Items.Clear();
 
-			if (e.Node.Tag is DbcSignal signal)
-			{
-				foreach (var kv in signal.Attributes)
-				{
-					lstViewSignals.Items.Add($"{kv.Key} = {kv.Value}");
-				}
-			}
+			if (e.Node.Tag is not DbcSignal signal)
+				return;
+
+			foreach (var kv in signal.Attributes)
+				lstViewSignals.Items.Add($"{kv.Key} = {kv.Value}");
+		}
+
+		private void BtnSearch_Click(object sender, EventArgs e)
+		{
+			RunSearch();
+		}
+
+		private void TxtSearch_KeyDown(object sender, KeyEventArgs e)
+		{
+			if (e.KeyCode != Keys.Enter)
+				return;
+
+			e.SuppressKeyPress = true;
+			RunSearch();
 		}
 
 		private void ListBoxSearchResults_MouseDoubleClick(object sender, MouseEventArgs e)
@@ -76,66 +84,83 @@ namespace App.Forms
 			if (lstBoxSearchResults.SelectedItem is not DbcSearchResult r)
 				return;
 
-			TreeNode node = r.Kind switch
-			{
-				DbcResultKindEnum.Signal or DbcResultKindEnum.SignalAttribute
-					=> (r.MessageId.HasValue && r.SignalName != null
-						&& _signalNodeMap.TryGetValue((r.FileName, r.MessageId.Value, r.SignalName), out var sn) ? sn : null),
-
-				DbcResultKindEnum.Message
-					=> (r.MessageId.HasValue
-						&& _messageNodeMap.TryGetValue((r.FileName, r.MessageId.Value), out var mn) ? mn : null),
-
-				DbcResultKindEnum.File
-					=> (_fileNodeMap.TryGetValue(r.FileName, out var fn) ? fn : null),
-
-				_ => null
-			};
-
-			if (node == null)
+			var node = ResolveNode(r);
+			if (node is null)
 				return;
 
 			treeViewDbc.SelectedNode = node;
 			node.EnsureVisible();
-			node.Expand();
+
+			// Expand parents so the selection is obvious
+			node.Parent?.Expand();
+			node.Parent?.Parent?.Expand();
+
 			treeViewDbc.Focus();
-		}
-
-		private void TxtSearch_KeyDown(object sender, KeyEventArgs e)
-		{
-			if (e.KeyCode == Keys.Enter)
-			{
-				e.SuppressKeyPress = true;
-				BtnSearch_Click(sender, EventArgs.Empty);
-			}
-		}
-
-		private void BtnSearch_Click(object sender, EventArgs e)
-		{
-			var q = txtSearch.Text?.Trim();
-			lstBoxSearchResults.Items.Clear();
-
-			var results = _searchService.Search(_docs, q);
-			foreach (var r in results)
-			{
-				lstBoxSearchResults.Items.Add(r);
-			}
 		}
 
 		#endregion
 
 		#region Helpers
 
+		private void ResetUiAndState()
+		{
+			treeViewDbc.Nodes.Clear();
+			lstBoxSearchResults.Items.Clear();
+			lstViewSignals.Items.Clear();
+
+			_docs.Clear();
+			_signalNodeMap.Clear();
+			_messageNodeMap.Clear();
+			_fileNodeMap.Clear();
+		}
+
+		private void SetLoadingState(bool isLoading)
+		{
+			btnOpenDbcFile.Enabled = !isLoading;
+			btnSearch.Enabled = !isLoading;
+			txtSearch.Enabled = !isLoading;
+
+			Cursor = isLoading ? Cursors.WaitCursor : Cursors.Default;
+		}
+
 		private async Task LoadFilesAsync(string[] files, TreeNode root)
 		{
-			await Task.Run(() =>
+#if DEBUG
+			var swParse = Stopwatch.StartNew();
+#endif
+
+			// Parse OFF the UI thread. Keep parser sync (CPU-bound).
+			var docs = await Task.Run(() =>
 			{
-				Parallel.ForEach(files, file =>
-				{
-					var doc = _parser.Parse(file);
-					Invoke(new Action(() => AddDocumentToTree(doc, root)));
-				});
+				// Safer default than PLINQ for many small files (IO can dominate).
+				// If you prefer parallel, re-enable with a capped DOP and measure.
+				var list = new List<DbcDocument>(files.Length);
+				foreach (var f in files)
+					list.Add(_parser.Parse(f));
+
+				return list;
 			});
+
+#if DEBUG
+			swParse.Stop();
+			var swUi = Stopwatch.StartNew();
+#endif
+
+			treeViewDbc.BeginUpdate();
+			try
+			{
+				foreach (var doc in docs)
+					AddDocumentToTree(doc, root);
+			}
+			finally
+			{
+				treeViewDbc.EndUpdate();
+			}
+
+#if DEBUG
+			swUi.Stop();
+			Debug.WriteLine($"Parse: {swParse.Elapsed}, UI: {swUi.Elapsed}");
+#endif
 		}
 
 		private void AddDocumentToTree(DbcDocument doc, TreeNode root)
@@ -145,18 +170,55 @@ namespace App.Forms
 			var fileNode = root.Nodes.Add(doc.FileName);
 			_fileNodeMap[doc.FileName] = fileNode;
 
-			foreach (var msg in doc.Messages.Values)
+			// Stable order helps UX (optional but nice)
+			foreach (var msg in doc.Messages.Values.OrderBy(m => m.Id))
 			{
 				var msgNode = fileNode.Nodes.Add($"{msg.Id} {msg.Name}");
 				_messageNodeMap[(doc.FileName, msg.Id)] = msgNode;
 
-				foreach (var sig in msg.Signals.Values)
+				foreach (var sig in msg.Signals.Values.OrderBy(s => s.Name))
 				{
 					var sigNode = msgNode.Nodes.Add(sig.Name);
 					sigNode.Tag = sig;
+
 					_signalNodeMap[(doc.FileName, msg.Id, sig.Name)] = sigNode;
 				}
 			}
+		}
+
+		private void RunSearch()
+		{
+			var q = txtSearch.Text?.Trim();
+			lstBoxSearchResults.Items.Clear();
+
+			if (string.IsNullOrWhiteSpace(q))
+				return;
+
+			var results = _searchService.Search(_docs, q);
+			foreach (var r in results)
+				lstBoxSearchResults.Items.Add(r);
+		}
+
+		private TreeNode ResolveNode(DbcSearchResult r)
+		{
+			return r.Kind switch
+			{
+				DbcResultKindEnum.Signal or DbcResultKindEnum.SignalAttribute
+					when r.MessageId.HasValue && !string.IsNullOrWhiteSpace(r.SignalName)
+						&& _signalNodeMap.TryGetValue((r.FileName, r.MessageId.Value, r.SignalName!), out var sn)
+							=> sn,
+
+				DbcResultKindEnum.Message
+					when r.MessageId.HasValue
+						&& _messageNodeMap.TryGetValue((r.FileName, r.MessageId.Value), out var mn)
+							=> mn,
+
+				DbcResultKindEnum.File
+					when _fileNodeMap.TryGetValue(r.FileName, out var fn)
+							=> fn,
+
+				_ => null
+			};
 		}
 
 		#endregion
