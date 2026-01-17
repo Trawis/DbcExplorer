@@ -21,7 +21,8 @@ namespace Core.Parsing
 				{
 					var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-					var id = uint.Parse(parts[1]); //TODO: Use TryParse and handle errors
+					if (!uint.TryParse(parts[1], out var id))
+						continue;
 					var name = parts[2].TrimEnd(':');
 
 					currentMessage = new DbcMessage
