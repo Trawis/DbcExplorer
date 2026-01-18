@@ -30,6 +30,24 @@ namespace Core.Searching
 						break;
 				}
 
+				foreach (var n in doc.Nodes)
+				{
+					if (Contains(n, query))
+					{
+						results.Add(new DbcSearchResult
+						{
+							Kind = DbcResultKindEnum.NetworkNode,
+							Display = $"{doc.FileName} → BU_ → {n}",
+							FileName = doc.FileName
+						});
+
+						if (results.Count >= limit)
+							break;
+
+						break;
+					}
+				}
+
 				foreach (var msg in doc.Messages.Values)
 				{
 					if (results.Count >= limit)

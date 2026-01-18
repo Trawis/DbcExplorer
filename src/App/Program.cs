@@ -1,6 +1,7 @@
 using App.Forms;
 using Core.Parsing;
 using Core.Searching;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace App
 {
@@ -10,10 +11,16 @@ namespace App
 		static void Main()
 		{
 			ApplicationConfiguration.Initialize();
-			Application.Run(new FrmDbcExplorer(
-				new DbcParser(),
-				new DbcSearchService()
-			));
+
+			var services = new ServiceCollection();
+
+			services.AddSingleton<IDbcParser, DbcParser>();
+			services.AddSingleton<IDbcSearchService, DbcSearchService>();
+			services.AddSingleton<FrmDbcExplorer>();
+
+			using var provider = services.BuildServiceProvider();
+
+			Application.Run(provider.GetRequiredService<FrmDbcExplorer>());
 		}
 	}
 }
