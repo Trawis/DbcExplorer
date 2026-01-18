@@ -2,7 +2,6 @@
 {
 	public class DbcDocument
 	{
-		public string FullPath { get; set; } = "";
 		public string FileName { get; set; } = "";
 		public List<string> Nodes { get; } = [];
 		public Dictionary<uint, DbcMessage> Messages { get; } = [];

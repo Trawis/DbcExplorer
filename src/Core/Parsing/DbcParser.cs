@@ -6,7 +6,6 @@
 		{
 			var doc = new DbcDocument
 			{
-				FullPath = path,
 				FileName = Path.GetFileName(path)
 			};
 

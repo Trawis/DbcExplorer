@@ -125,6 +125,7 @@ namespace App.Forms
 			_docs.Clear();
 			_signalNodeMap.Clear();
 			_messageNodeMap.Clear();
+			_buNodeMap.Clear();
 			_fileNodeMap.Clear();
 		}
 
