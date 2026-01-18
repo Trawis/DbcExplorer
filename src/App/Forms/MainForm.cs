@@ -47,7 +47,7 @@ namespace App.Forms
 			SetLoadingState(isLoading: true);
 			try
 			{
-				await LoadFilesWithMetricsAsync(dialog.FileNames, root);
+				await LoadFilesAsync(dialog.FileNames, root);
 				root.Expand();
 			}
 			finally
@@ -104,11 +104,7 @@ namespace App.Forms
 
 			treeViewDbc.SelectedNode = node;
 			node.EnsureVisible();
-
-			// Expand parents so the selection is obvious
-			node.Parent?.Expand();
-			node.Parent?.Parent?.Expand();
-
+			ExpandParents(node);
 			treeViewDbc.Focus();
 		}
 
@@ -138,10 +134,12 @@ namespace App.Forms
 			Cursor = isLoading ? Cursors.WaitCursor : Cursors.Default;
 		}
 
-		private async Task LoadFilesWithMetricsAsync(string[] files, TreeNode root)
+		private async Task LoadFilesAsync(string[] files, TreeNode root)
 		{
+#if DEBUG
 			var metrics = new DbcParseMetrics { FilesSelected = files.Length };
 			var swParse = Stopwatch.StartNew();
+#endif
 
 			List<DbcDocument> docs = await Task.Run(() =>
 			{
@@ -154,22 +152,28 @@ namespace App.Forms
 						var doc = _parser.Parse(f);
 						list.Add(doc);
 
+#if DEBUG
 						metrics.FilesParsedOk++;
 						metrics.Accumulate(doc);
+#endif
 					}
 					catch
 					{
+#if DEBUG
 						metrics.FilesFailed++;
+#endif
 					}
 				}
 
 				return list;
 			});
 
+#if DEBUG
 			swParse.Stop();
 			metrics.ParseTime = swParse.Elapsed;
 
 			var swUi = Stopwatch.StartNew();
+#endif
 
 			treeViewDbc.BeginUpdate();
 			try
@@ -184,15 +188,16 @@ namespace App.Forms
 				treeViewDbc.EndUpdate();
 			}
 
+#if DEBUG
 			swUi.Stop();
 			metrics.UiBuildTime = swUi.Elapsed;
 
+			Debug.WriteLine(metrics.ToString());
+#endif
+
 			_docs.Clear();
 			_docs.AddRange(docs);
-
-			Debug.WriteLine(metrics.ToString());
 		}
-
 
 		private void AddDocumentToTree(DbcDocument doc, TreeNode root)
 		{
@@ -206,7 +211,9 @@ namespace App.Forms
 				buNode.Tag = doc.Nodes;
 
 				foreach (var n in doc.Nodes.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+				{
 					buNode.Nodes.Add(n);
+				}
 			}
 			else
 			{
@@ -242,6 +249,14 @@ namespace App.Forms
 			foreach (var r in results)
 			{
 				lstBoxSearchResults.Items.Add(r);
+			}
+		}
+
+		private static void ExpandParents(TreeNode node)
+		{
+			for (var p = node.Parent; p != null; p = p.Parent)
+			{
+				p.Expand();
 			}
 		}
 
