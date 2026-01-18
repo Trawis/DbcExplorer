@@ -2,6 +2,6 @@
 {
 	public interface IDbcParser
 	{
-		DbcDocument Parse(string path, CancellationToken ct = default);
+		DbcDocument Parse(string path);
 	}
 }

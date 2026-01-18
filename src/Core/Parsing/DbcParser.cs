@@ -2,19 +2,24 @@
 {
 	public class DbcParser : IDbcParser
 	{
-		public DbcDocument Parse(string path, CancellationToken cancellationToken = default)
+		public DbcDocument Parse(string path)
+		{
+			using var reader = File.OpenText(path);
+			return ParseInternal(reader, Path.GetFileName(path));
+		}
+
+		private DbcDocument ParseInternal(TextReader reader, string fileName)
 		{
 			var doc = new DbcDocument
 			{
-				FileName = Path.GetFileName(path)
+				FileName = fileName
 			};
 
 			DbcMessage currentMessage = null;
 
-			foreach (var rawLine in File.ReadLines(path))
+			string rawLine;
+			while ((rawLine = reader.ReadLine()) != null)
 			{
-				cancellationToken.ThrowIfCancellationRequested();
-
 				var line = rawLine.TrimStart();
 
 				if (line.StartsWith("BU_:"))
